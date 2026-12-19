@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-002",
+  "title": "Incident Response and Escalation Playbook",
+  "version": "3.0",
+  "date": "2026-02-01",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Containment": "For confirmed active credential compromise, revoke affected sessions and rotate the credential after preserving relevant authentication logs. For suspected malware on an endpoint, isolate the endpoint from the network when operationally safe; do not power it off unless directed by the incident commander.",
+    "2. Escalation timing": "The on-call incident commander must be paged for Severity 1 incidents immediately after initial triage. The privacy officer must be engaged within 30 minutes after the team determines that personal data exposure is plausible. Notify the service owner within 30 minutes when a production service is materially affected.",
+    "3. Communications": "Only the designated communications lead may issue external statements. Analysts must not speculate about attribution or disclose unverified impact."
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-003",
+  "title": "Security Logging and Evidence Retention Policy",
+  "version": "1.4",
+  "date": "2025-12-10",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Retention periods": "Authentication, endpoint detection, and firewall logs must be retained online for at least 90 days and in protected archive storage for at least 365 days. Cloud audit logs must be retained online for at least 180 days and in protected archive storage for at least 730 days.",
+    "2. Integrity": "Incident evidence must be exported to the approved evidence vault, hashed with SHA-256, and recorded in the chain-of-custody register. Original evidence must remain read-only. Access to evidence is restricted to assigned responders and approved investigators.",
+    "3. Collection": "Analysts should record collection time in UTC, source system, collector identity, query or export method, and any transformations applied."
+  }
+}

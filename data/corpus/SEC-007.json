@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-007",
+  "title": "Cloud Security Operations Runbook",
+  "version": "1.2",
+  "date": "2026-02-25",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Cloud audit records": "Cloud control-plane audit events must be enabled for production accounts and forwarded to the central logging platform. Cloud audit logs have a minimum online retention of 180 days and archive retention of 730 days, consistent with SEC-003.",
+    "2. Key exposure": "If a cloud access key is suspected to be exposed, disable or deactivate the key, identify workloads using it, issue a replacement through the approved secrets process, and review cloud audit events for unauthorized use.",
+    "3. Incident evidence": "Preserve relevant cloud audit events and export them to the approved evidence vault. Record the account, region, time window and query used."
+  }
+}

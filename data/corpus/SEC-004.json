@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-004",
+  "title": "Access Control and Privileged Account Policy",
+  "version": "2.3",
+  "date": "2026-01-20",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Multi-factor authentication": "Multi-factor authentication (MFA) is mandatory for all remote access and all privileged accounts. Phishing-resistant MFA is required for domain administrators and cloud tenant administrators.",
+    "2. Privileged access": "Privileged access must use named accounts, just-in-time elevation, and approval by the system owner. Shared administrator accounts are prohibited except for documented emergency break-glass accounts.",
+    "3. Review": "Privileged group membership must be reviewed every 30 days. Dormant privileged accounts must be disabled after 45 days without approved use."
+  }
+}

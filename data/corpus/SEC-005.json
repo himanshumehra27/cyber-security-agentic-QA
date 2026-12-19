@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-005",
+  "title": "Vulnerability and Patch Management Standard",
+  "version": "1.8",
+  "date": "2026-02-12",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Remediation targets": "Actively exploited critical vulnerabilities must be mitigated within 24 hours. Other critical vulnerabilities must be remediated within 7 calendar days. High vulnerabilities must be remediated within 30 calendar days. Medium vulnerabilities must be remediated within 90 calendar days.",
+    "2. Exceptions": "A remediation exception requires a documented business justification, compensating controls, a named risk owner, and approval by the security risk committee. Exceptions expire after 30 days unless renewed.",
+    "3. Verification": "The vulnerability owner must provide evidence of remediation. The security team must rescan or otherwise validate closure; ticket closure alone is not sufficient evidence."
+  }
+}

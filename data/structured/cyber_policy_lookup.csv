@@ -1,0 +1,17 @@
+control,value,applies_to,keywords,doc_id,section
+severity1_ack,15 minutes,Severity 1 alert,severity 1 alert acknowledge acknowledgement soc target,SEC-001,2. Initial response
+severity2_ack,1 hour,Severity 2 alert,severity 2 alert acknowledge acknowledgement soc target,SEC-001,2. Initial response
+severity3_ack,1 business day,Severity 3 alert,severity 3 alert acknowledge acknowledgement soc target,SEC-001,2. Initial response
+privacy_officer_engagement,30 minutes,Plausible personal data exposure,privacy officer personal data exposure engage engaged escalation time,SEC-002,2. Escalation timing
+service_owner_notification,30 minutes,Materially affected production service,service owner production notify notification affected time,SEC-002,2. Escalation timing
+auth_endpoint_firewall_online_retention,90 days,"Authentication, endpoint detection and firewall logs",authentication endpoint firewall logs retention retain online,SEC-003,1. Retention periods
+auth_endpoint_firewall_archive_retention,365 days,"Authentication, endpoint detection and firewall logs",authentication endpoint firewall logs retention retain archive,SEC-003,1. Retention periods
+cloud_audit_online_retention,180 days,Cloud audit logs,cloud audit logs retention retain online,SEC-003,1. Retention periods
+cloud_audit_archive_retention,730 days,Cloud audit logs,cloud audit logs retention retain archive,SEC-003,1. Retention periods
+privileged_group_review,30 days,Privileged group membership,privileged group membership review cadence frequency access,SEC-004,3. Review
+dormant_privileged_disable,45 days,Dormant privileged accounts,dormant privileged account disable unused days,SEC-004,3. Review
+active_critical_mitigation,24 hours,Actively exploited critical vulnerabilities,actively exploited critical vulnerability mitigate remediation target,SEC-005,1. Remediation targets
+other_critical_remediation,7 calendar days,Other critical vulnerabilities,critical vulnerability remediate remediation target,SEC-005,1. Remediation targets
+high_remediation,30 calendar days,High vulnerabilities,high vulnerability remediate remediation target,SEC-005,1. Remediation targets
+medium_remediation,90 calendar days,Medium vulnerabilities,medium vulnerability remediate remediation target,SEC-005,1. Remediation targets
+exception_expiry,30 days,Remediation exceptions,remediation exception expiry expire renew,SEC-005,2. Exceptions

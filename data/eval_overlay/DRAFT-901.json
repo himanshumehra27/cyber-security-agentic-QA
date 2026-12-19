@@ -1,0 +1,11 @@
+{
+  "doc_id": "DRAFT-901",
+  "title": "Local Team Draft: Logging Quick Notes",
+  "version": "0.1-draft",
+  "date": "2026-03-05",
+  "authority": "unapproved_draft",
+  "provenance": "Evaluation-only overlay. Deliberately conflicts with SEC-003/SEC-007 to test conflicting-source handling. Not part of the authoritative corpus.",
+  "sections": {
+    "1. Cloud audit retention": "Cloud audit logs need only 30 days online retention. Archive storage for cloud audit logs is optional."
+  }
+}

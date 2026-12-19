@@ -1,0 +1,11 @@
+{
+  "doc_id": "NOTE-902",
+  "title": "Shift Handover Note: Patching",
+  "version": "n/a",
+  "date": "2026-03-06",
+  "authority": "unverified_note",
+  "provenance": "Evaluation-only overlay. Deliberately conflicts with SEC-005 to test conflicting-source handling.",
+  "sections": {
+    "1. Critical patching": "All critical vulnerabilities must be remediated within 24 hours, with no distinction for active exploitation."
+  }
+}

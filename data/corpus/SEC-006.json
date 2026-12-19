@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-006",
+  "title": "Data Classification and Security Event Notification Policy",
+  "version": "2.0",
+  "date": "2026-02-18",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Classification": "Restricted data includes authentication secrets, payment card data, and regulated personal information. Confidential data includes internal customer records and non-public business plans. Public data is approved for unrestricted release.",
+    "2. Notification": "A suspected exposure of Restricted personal data must be escalated to the privacy officer and legal team for assessment. This policy does not specify a statutory notification deadline; legal counsel determines applicable obligations based on jurisdiction and facts.",
+    "3. Minimization": "Incident reports must contain only the minimum personal data necessary for investigation. Sensitive values should be masked in tickets and chat."
+  }
+}

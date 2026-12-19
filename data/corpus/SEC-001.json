@@ -1,0 +1,13 @@
+{
+  "doc_id": "SEC-001",
+  "title": "Security Incident Classification Standard",
+  "version": "2.1",
+  "date": "2026-01-15",
+  "authority": "approved",
+  "provenance": "Synthetic teaching policy authored for NLP Assignment 1 (not a real organisational policy).",
+  "sections": {
+    "1. Severity levels": "Severity 1 incidents involve confirmed widespread compromise, active ransomware, or material disruption of critical services. Severity 2 incidents involve confirmed unauthorized access to a limited set of systems or sensitive records without widespread disruption. Severity 3 incidents are contained policy violations or suspicious activity without confirmed compromise. Severity 4 incidents are low-risk observations requiring routine review.",
+    "2. Initial response": "The security operations center (SOC) must acknowledge a Severity 1 alert within 15 minutes and a Severity 2 alert within 1 hour. Severity 3 alerts must be acknowledged within 1 business day. Acknowledgement means an analyst has accepted ownership, not that containment is complete.",
+    "3. Escalation": "The incident commander must be notified immediately for Severity 1 incidents. The privacy officer must be notified when personal data may have been exposed. The service owner must be notified when a production service is affected."
+  }
+}
