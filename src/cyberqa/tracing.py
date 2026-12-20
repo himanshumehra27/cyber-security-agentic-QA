@@ -1,4 +1,5 @@
 """Readable trace printing and JSON export for audit."""
+import inspect
 import json
 from pathlib import Path
 
@@ -32,3 +33,11 @@ def save_json(obj, name: str, directory: Path = config.TRACE_DIR) -> Path:
     path = directory / name
     path.write_text(json.dumps(obj, indent=2, default=str, ensure_ascii=False))
     return path
+
+
+def show_source(*modules) -> None:
+    """Print the full source of the given modules, so the executed notebook/PDF shows the implementation."""
+    for m in modules:
+        path = Path(inspect.getsourcefile(m))
+        print(f"# {'=' * 20} {path.relative_to(config.ROOT)} {'=' * 20}")
+        print(inspect.getsource(m))

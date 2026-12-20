@@ -11,6 +11,7 @@ OVERLAY_DIR = DATA_DIR / "eval_overlay"          # evaluation-only conflicting /
 BENCHMARK_PATH = DATA_DIR / "benchmark" / "benchmark.csv"
 POLICY_TABLE_PATH = DATA_DIR / "structured" / "cyber_policy_lookup.csv"
 STRESS_TESTS_PATH = DATA_DIR / "stress_tests" / "stress_tests.json"
+HUMAN_REVIEW_PATH = DATA_DIR / "review" / "human_review.csv"   # filled in by the group, never overwritten
 OUTPUT_DIR = ROOT / "outputs"
 TRACE_DIR = OUTPUT_DIR / "traces"
 RESULTS_DIR = OUTPUT_DIR / "results"

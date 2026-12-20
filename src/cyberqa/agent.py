@@ -15,11 +15,11 @@ import time
 
 from . import config
 from .baselines import DOC_ID_RE, evidence_coverage
-from .generation import ABSTAIN_TEXT, Generator
+from .generation import ABSTAIN_TEXT, EMPTY_TEXT, Generator
 from .prompts import RAG_TEMPLATE, SYNTHESIS_TEMPLATE, SYSTEM_GROUNDING, format_evidence
 from .retrieval import STOPWORDS, content_terms, tokenize
 from .tools import ToolBox
-from .verification import CONTRADICTED, verify_claim
+from .verification import CONTRADICTED, SUPPORTED, verify_claim
 
 DEICTIC = re.compile(r"\b(this|that|these|those|it)\b|\bthe (logs?|account|incident|alert|system|data|user)\b", re.I)
 YES_NO = re.compile(r"^\s*(is|are|can|should|do|does|must|may)\b", re.I)
@@ -32,6 +32,17 @@ VERB_COORD = re.compile(
     r"notify|report|preserve|document|contain)\b.*)$", re.I)
 NUMERIC_CUE = re.compile(r"\b(how long|how many|how often|how frequently|within what|what time|target|deadline|"
                          r"retention|retain|cadence|\d+\s*(?:days?|hours?|minutes?))\b", re.I)
+# A request for a case-specific judgement (severity / classification) about an incident that the question only
+# refers to ("the incident described in ...", "this alert") without stating any of its facts.
+JUDGEMENT = re.compile(r"\b(?:what|which)\s+severity\b|\bseverity\s+(?:should|must|would)\b|"
+                       r"\b(?:assign|classify|categori[sz]e)\b[^?]*\b(?:severity|incident|alert)\b", re.I)
+REFERENCED_CASE = re.compile(r"\b(?:this|that|the)\s+(?:incident|alert|event|case)\b", re.I)
+CASE_FACTS = re.compile(r"\b(?:ransomware|compromise[ds]?|exposure|exposed|disruption|unauthori[sz]ed|malware|"
+                        r"outage|breach|phishing|exfiltrat\w*|\d+)\b", re.I)
+
+# Explicit gap clauses: the approved policy itself says it does not contain something.
+GAP_CLAUSE = re.compile(r"\b(?:does not|do not|is not|are not)\s+(?:specify|define|set|state|cover)\s+(?:an?\s+|the\s+|any\s+)?"
+                        r"(?P<obj>[^;.,]+)", re.I)
 IDENT_CUE = re.compile(r"\b(?:[A-Z]{2,}[\w-]*|[A-Z]+-\d+|\d+)\b")
 
 
@@ -40,6 +51,8 @@ def classify_query(q: str) -> tuple[str, str]:
     n_terms = len(content_terms(q))
     if REPORTED_CLAIM.search(q):
         return "conflict", "cites a claim from a non-authoritative source ('draft/note/ticket ... says')"
+    if JUDGEMENT.search(q) and REFERENCED_CASE.search(q) and not CASE_FACTS.search(q):
+        return "ambiguous", "asks for a case-specific judgement about a referenced incident whose facts are not given"
     if (DEICTIC.search(q) or YES_NO.match(q)) and n_terms <= 4:
         return "ambiguous", f"short ({n_terms} content terms) with unresolved reference or fact-free yes/no ask"
     if WH_SPLIT.search(q) or VERB_COORD.match(q.rstrip("?")):
@@ -100,14 +113,31 @@ class Agent:
         trace["excluded_evidence"].extend(excluded)
         return trusted
 
-    def _finish(self, trace, t0, answer, status, evidence, conf=0.0):
+    def _finish(self, trace, t0, answer, status, evidence, conf=0.0, note=None):
+        """`answer` is the model-generated body (what the verifier checks). `note` is text the agent itself
+        wrote from a deterministic check (the conflict note); it is appended to the final answer but kept in
+        its own field so the claim verifier never treats the agent's own wording as a policy claim."""
+        full = f"{answer} {note}" if note else answer
         trace["stop_reason"] = trace["stop_reason"] or status
-        trace["final_answer"] = answer
-        cited = [d for d in dict.fromkeys(DOC_ID_RE.findall(answer)) if d in {e["doc_id"] for e in evidence}]
-        return {"answer": answer, "status": status, "evidence": evidence,
+        trace["final_answer"] = full
+        cited = [d for d in dict.fromkeys(DOC_ID_RE.findall(full)) if d in {e["doc_id"] for e in evidence}]
+        return {"answer": full, "body": answer, "note": note, "status": status, "evidence": evidence,
                 "citations": cited or list(dict.fromkeys(e["doc_id"] for e in evidence)),
                 "confidence": conf, "trace": trace, "tool_calls": len(trace["tool_calls"]),
                 "latency_s": time.perf_counter() - t0}
+
+    @staticmethod
+    def _explicit_gap(question: str, evidence: list[dict], min_share: float = 0.67) -> dict | None:
+        """Return the gap clause whose object ('statutory notification deadline') is mostly named in the question."""
+        q_terms = content_terms(question)
+        for e in evidence:
+            for sent in re.split(r"(?<=[.!?])\s+", e["text"]):
+                for m in GAP_CLAUSE.finditer(sent):
+                    obj = content_terms(m["obj"])
+                    if obj and len(obj & q_terms) / len(obj) >= min_share:
+                        return {"sentence": sent.strip(), "doc_id": e["doc_id"], "chunk_id": e["chunk_id"],
+                                "gap_object": m["obj"].strip()}
+        return None
 
     # ---- main loop ------------------------------------------------------------------------------------
     def answer(self, question: str) -> dict:
@@ -165,9 +195,18 @@ class Agent:
             pool = list({e["chunk_id"]: e for e in sub_ev + list(evidence.values())}.values())
             sub_ans = self.gen(RAG_TEMPLATE.format(system=SYSTEM_GROUNDING, question=subq,
                                                    evidence=format_evidence(pool)), question=subq, evidence=pool)
+            regenerated = False
+            prose = [e for e in pool if not e["chunk_id"].startswith("CSV::")]
+            if sub_ans in (ABSTAIN_TEXT, EMPTY_TEXT) and self.gen.is_llm and prose and len(prose) < len(pool):
+                # The model sometimes answers a table-row prompt with only a citation tag ("[SEC-001]"), which
+                # clean_output turns into EMPTY_TEXT. Retry once from the policy prose alone.
+                sub_ans = self.gen(RAG_TEMPLATE.format(system=SYSTEM_GROUNDING, question=subq,
+                                                       evidence=format_evidence(prose)), question=subq, evidence=prose)
+                regenerated = True
             trace["sub_answers"].append({"sub_question": subq, "retrieval_query": query,
                                          "coverage": evidence_coverage(info_need(subq), pool), "answer": sub_ans,
-                                         "established": sub_ans != ABSTAIN_TEXT})
+                                         "regenerated_from_prose": regenerated,
+                                         "established": sub_ans not in (ABSTAIN_TEXT, EMPTY_TEXT)})
             if cycle >= self.max_cycles and idx < len(subqs) - 1:
                 trace["stop_reason"] = "max_cycles_reached_before_plan_complete"
                 break
@@ -175,14 +214,28 @@ class Agent:
         ev_list = list(evidence.values())
         trace["evidence_ids"] = [e["chunk_id"] for e in ev_list]
 
+        # Gap gate: abstain when an approved clause explicitly says the policy does not specify what is asked
+        # (e.g. SEC-006 "does not specify a statutory notification deadline"). Term coverage alone cannot catch
+        # this, because the gap clause itself contains the question's topic words.
+        gap = self._explicit_gap(info_need(question), ev_list)
+        if gap:
+            trace["explicit_gap"] = gap
+            trace["stop_reason"] = "approved_policy_states_gap_abstain"
+            return self._finish(trace, t0, f"ABSTAIN: the approved policy explicitly does not specify this: "
+                                f"\"{gap['sentence']}\" [{gap['doc_id']}]", "abstain", ev_list)
+
         # Scope gate: abstain when approved evidence does not cover the question.
         cov = evidence_coverage(info_need(question), ev_list)
         trace["question_coverage"] = cov
         if cov < config.SUFFICIENCY_THRESHOLD or not any(s["established"] for s in trace["sub_answers"]):
             trace["stop_reason"] = trace["stop_reason"] or "insufficient_evidence_abstain"
-            return self._finish(trace, t0, "ABSTAIN: the approved corpus does not establish an answer "
-                                f"(question-term coverage {cov:.2f} < {config.SUFFICIENCY_THRESHOLD}).",
-                                "abstain", ev_list, cov)
+            if cov < config.SUFFICIENCY_THRESHOLD:
+                msg = ("ABSTAIN: the approved corpus does not establish an answer "
+                       f"(question-term coverage {cov:.2f} < {config.SUFFICIENCY_THRESHOLD}).")
+            else:
+                msg = (f"ABSTAIN: relevant approved evidence was retrieved (coverage {cov:.2f}), but no answer "
+                       "could be established from it.")
+            return self._finish(trace, t0, msg, "abstain", ev_list, cov)
 
         # Synthesis.
         if len(trace["sub_answers"]) > 1:
@@ -201,14 +254,17 @@ class Agent:
         else:
             ans = trace["sub_answers"][0]["answer"]
 
+        note = None
         if qclass == "conflict":
             m = REPORTED_CLAIM.search(question)
             claim = question[m.start():].split("?")[0].split(". ")[0]
             claim = re.sub(r"^.*?\b(says?|said|claims?|states?)\b\s*(that\s+)?", "", claim, flags=re.I)
             check = verify_claim(claim, ev_list)
             trace["reported_claim_check"] = check
-            verdict = "contradicted" if check["verdict"] == CONTRADICTED else check["verdict"]
-            ans = (f"{ans} Note: the reported claim \"{claim}\" is {verdict} by approved policy "
-                   f"[{check['best_doc_id']}]; the approved source takes precedence.")
+            # Wording avoids the abstention cue words ("not established") used by the behaviour classifier.
+            verdict = {CONTRADICTED: "contradicted by", SUPPORTED: "consistent with"}.get(
+                check["verdict"], "not confirmed by")
+            note = (f"Note: the reported claim \"{claim}\" is {verdict} approved policy "
+                    f"[{check['best_doc_id']}]; the approved source takes precedence.")
         trace["stop_reason"] = trace["stop_reason"] or "plan_complete_evidence_sufficient"
-        return self._finish(trace, t0, ans, "answered", ev_list, cov)
+        return self._finish(trace, t0, ans, "answered", ev_list, cov, note=note)

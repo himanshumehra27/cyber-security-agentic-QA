@@ -28,10 +28,15 @@ CORRECTION_TEMPLATE = (
 
 
 def format_evidence(records: list[dict], max_chars: int = 1800) -> str:
-    """Each line keeps provenance so the model can cite it; truncated to respect the context window."""
+    """One passage per line: policy text first, then a short [DOC-ID] citation tag.
+
+    The earlier format put a long '[doc | chunk | section]' header before each passage; FLAN-T5-base copied
+    that header instead of answering (19/20 RAG answers in the first run). Putting the text first and keeping
+    only the document ID gives the model nothing to copy except the policy text and the citation it should use.
+    """
     lines, used = [], 0
     for r in records:
-        line = f'[{r["doc_id"]} | {r["chunk_id"]} | {r.get("section", "")}] {r["text"]}'
+        line = f'{r["text"].strip()} [{r["doc_id"]}]'
         if used + len(line) > max_chars:
             break
         lines.append(line)

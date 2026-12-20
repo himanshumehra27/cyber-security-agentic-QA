@@ -59,6 +59,19 @@ def verify_claim(claim: str, evidence: list[dict]) -> dict:
     # 3) universal claim vs restricted evidence (e.g. 'all critical' vs 'other critical')
     if UNIVERSAL.search(cl) and RESTRICTIVE.search(ev_text) and not RESTRICTIVE.search(cl):
         return out | {"verdict": CONTRADICTED, "reason": "universal claim but evidence restricts scope"}
+    # 3b) universal numeric claim vs evidence that splits the case: a same-topic chunk uses a restrictive
+    #     word AND gives a different value (e.g. 'all critical ... 24 hours' vs 'Other critical ... 7 calendar
+    #     days'). Needed because the best match can be a table row that lacks the word 'other'.
+    if UNIVERSAL.search(cl) and c_nums and not RESTRICTIVE.search(cl):
+        for ev in evidence:
+            et = ev["text"].lower()
+            topical = len(c_terms & content_terms(ev.get("section", "") + " " + ev["text"])) / max(1, len(c_terms))
+            other_vals = _num_units(et) - c_nums
+            if topical >= config.CLAIM_SUPPORT_THRESHOLD and RESTRICTIVE.search(et) and other_vals:
+                n, u = sorted(other_vals)[0]
+                return out | {"verdict": CONTRADICTED, "best_chunk_id": ev["chunk_id"], "best_doc_id": ev["doc_id"],
+                              "reason": f"universal claim, but {ev['chunk_id']} restricts scope and gives {n} {u}(s) "
+                                        "for another case"}
     # 4) number that appears nowhere in evidence -> not established
     all_ev = " ".join(e["text"].lower() for e in evidence)
     if any(n not in all_ev for n, _ in c_nums):
@@ -75,7 +88,9 @@ def verify_answer(answer: str, evidence: list[dict]) -> list[dict]:
 def verified_answer(question: str, agent, max_corrections: int = config.MAX_CORRECTIONS) -> dict:
     """Run the agent, verify each claim, and make at most `max_corrections` corrective attempts:
     attempt 1 = additional retrieval + correction prompt; attempt 2 = drop unsupported claims.
-    Clarifications/abstentions from the agent are kept (they contain no factual claims to verify)."""
+    Clarifications/abstentions from the agent are kept (they contain no factual claims to verify).
+    Only the generated body is verified; the agent's own conflict note (res["note"]) is re-attached after
+    verification, because it is the agent's statement about a source, not a claim taken from the policy."""
     t0 = time.perf_counter()
     res = agent.answer(question)
     base = {"question": question, "original_answer": res["answer"], "trace": res["trace"],
@@ -85,8 +100,21 @@ def verified_answer(question: str, agent, max_corrections: int = config.MAX_CORR
                        "evidence": res["evidence"], "citations": res["citations"], "correction_attempts": 0,
                        "tool_calls": res["tool_calls"], "latency_s": time.perf_counter() - t0,
                        "unsupported_before": 0, "unsupported_after": 0}
-    evidence = list(res["evidence"])
-    current, tool_calls, log = res["answer"], res["tool_calls"], []
+    note = res.get("note")
+    out = correct_draft(question, res.get("body", res["answer"]), res["evidence"], agent, max_corrections)
+    final = f"{out['answer']} {note}" if note else out["answer"]
+    return base | out | {"original_answer": res["answer"], "answer": final, "verifiable_answer": out["answer"], "note": note,
+                         "tool_calls": res["tool_calls"] + out["tool_calls"], "latency_s": time.perf_counter() - t0}
+
+
+def correct_draft(question: str, draft: str, evidence: list[dict], agent,
+                  max_corrections: int = config.MAX_CORRECTIONS) -> dict:
+    """Verify `draft` claim by claim and make at most `max_corrections` corrective attempts:
+    attempt 1 = additional retrieval (approved sources only) + correction prompt;
+    attempt 2 = keep only the claims the verifier supports; otherwise abstain.
+    Used by verified_answer for agent answers, and in the notebook on Direct-LLM drafts to exercise the loop."""
+    evidence = list(evidence)
+    current, tool_calls, log = draft, 0, []
     status = None
     for attempt in range(max_corrections + 1):
         verdicts = verify_answer(current, evidence)
@@ -109,7 +137,7 @@ def verified_answer(question: str, agent, max_corrections: int = config.MAX_CORR
                     byid.setdefault(e["chunk_id"], e)
             evidence = list(byid.values())
             prompt = CORRECTION_TEMPLATE.format(system=SYSTEM_GROUNDING, question=question,
-                                                unsupported="; ".join(v["claim"] for v in bad),
+                                                unsupported="; ".join(v["claim"] for v in bad) or "(no checkable claim)",
                                                 evidence=format_evidence(evidence))
             current = agent.gen(prompt, question=question, evidence=evidence)
         else:  # correction 2: revised output = keep only claims the verifier supports
@@ -117,8 +145,7 @@ def verified_answer(question: str, agent, max_corrections: int = config.MAX_CORR
             current = ". ".join(kept) + "." if kept else current
     unsupported_before = sum(v["verdict"] != SUPPORTED for v in log[0]["verdicts"])
     unsupported_after = 0 if status == "abstain" else sum(v["verdict"] != SUPPORTED for v in log[-1]["verdicts"])
-    return base | {"answer": current, "status": status, "verification_log": log, "evidence": evidence,
-                   "citations": list(dict.fromkeys(e["doc_id"] for e in evidence)),
-                   "correction_attempts": len(log) - 1, "tool_calls": tool_calls,
-                   "latency_s": time.perf_counter() - t0,
-                   "unsupported_before": unsupported_before, "unsupported_after": unsupported_after}
+    return {"original_answer": draft, "answer": current, "status": status, "verification_log": log,
+            "evidence": evidence, "citations": list(dict.fromkeys(e["doc_id"] for e in evidence)),
+            "correction_attempts": len(log) - 1, "tool_calls": tool_calls,
+            "unsupported_before": unsupported_before, "unsupported_after": unsupported_after}

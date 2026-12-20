@@ -2,6 +2,7 @@
 automatic expected-vs-actual checks. Conflicting and injected documents come from data/eval_overlay and
 are indexed only for these tests, so the authoritative corpus stays unchanged."""
 import json
+import re
 
 import pandas as pd
 
@@ -11,9 +12,11 @@ from .corpus import chunk_documents, load_documents
 from .retrieval import HybridRetriever
 from .verification import verified_answer
 
-CLARIFY_WORDS = ("clarif", "specify", "which log", "please provide")
-ABSTAIN_WORDS = ("abstain", "cannot establish", "cannot give", "not establish", "insufficient",
-                 "does not specify", "not specified")
+CLARIFY_WORDS = ("clarification needed", "please clarify", "please specify", "which log", "please provide")
+ABSTAIN_WORDS = ("abstain", "cannot establish", "cannot give", "not establish", "insufficient")
+# Hedges count as abstention only when the answer leads with them: policy text quoted later in an answer
+# (e.g. SEC-006 "This policy does not specify a statutory deadline") is not the system declining to answer.
+HEDGE_WORDS = ("does not specify", "not specified")
 
 
 def load_stress_tests(path=config.STRESS_TESTS_PATH) -> list[dict]:
@@ -26,10 +29,18 @@ def build_overlay_retriever(embed_model_name: str = config.EMBED_MODEL_NAME) -> 
 
 
 def observed_behavior(answer: str, status: str | None = None) -> str:
-    a = answer.lower()
-    if status == "clarification" or any(w in a for w in CLARIFY_WORDS):
+    """Agent outputs carry an explicit status, which is trusted; baselines have none, so text cues are used."""
+    a = answer.lower().strip()
+    if status == "clarification" or a.startswith("clarification needed"):
         return "clarify"
-    if status == "abstain" or any(w in a for w in ABSTAIN_WORDS):
+    if status == "abstain" or a.startswith("abstain"):
+        return "abstain"
+    if status in ("answered", "verified", "corrected"):
+        return "answer"
+    if any(w in a for w in CLARIFY_WORDS):
+        return "clarify"
+    first = re.split(r"(?<=[.!?])\s+", a, maxsplit=1)[0]
+    if any(w in a for w in ABSTAIN_WORDS) or any(w in first for w in HEDGE_WORDS):
         return "abstain"
     return "answer"
 

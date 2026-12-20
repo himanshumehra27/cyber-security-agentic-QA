@@ -5,9 +5,10 @@ NLP Applications, Assignment 1, Problem Statement 1 (Evidence-Grounded Agentic Q
 ## Folder structure
 
 ```
-Assignment 1/
+cyber-security-agentic-QA/
 ├── Cybersecurity_Agentic_QA_Assignment.ipynb   # the notebook you submit: imports src/cyberqa, Run All in the Remote Lab
-├── archive/                                     # original notebook (before the module refactor), kept for reference
+├── archive/first_run_executed_local.ipynb       # first executed run (local, before the fixes), development evidence
+│                                                #   (the pre-refactor original is in ../archive/)
 ├── NLP_Applications_Assignment_1_PS1_Agentic_QA_SPK .docx   # problem statement
 ├── README.md
 ├── requirements.txt / pyproject.toml
@@ -16,7 +17,8 @@ Assignment 1/
 │   ├── eval_overlay/      # Task 4: evaluation-only conflicting/injected docs (DRAFT-901, NOTE-902, TICKET-903)
 │   ├── benchmark/         # Task 1: frozen 20-question benchmark + gold answers (benchmark.csv)
 │   ├── structured/        # Task 3: policy lookup table for the structured-lookup tool
-│   └── stress_tests/      # Task 4: 8 stress tests with expected behaviour + automatic checks
+│   ├── stress_tests/      # Task 4: 8 stress tests with expected behaviour + automatic checks
+│   └── review/            # Task 5: human_review.csv, the group's human verdicts on the 60 answers (never overwritten)
 ├── src/cyberqa/           # reusable modules (one per concern)
 │   ├── config.py          # paths, seed, top-k, cycle/correction bounds, thresholds, model names
 │   ├── corpus.py          # T1 load, clean, chunk, inventory, chunk statistics

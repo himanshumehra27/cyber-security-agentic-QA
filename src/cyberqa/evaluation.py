@@ -1,9 +1,11 @@
 """Task 5: controlled comparison, metric definitions, ablations and error analysis."""
 import statistics
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from . import config
 from .retrieval import content_terms
 from .stress import observed_behavior
 from .verification import SUPPORTED, verify_answer
@@ -37,7 +39,8 @@ def run_system(name: str, fn, benchmark: pd.DataFrame) -> list[dict]:
     out = []
     for row in benchmark.itertuples(index=False):
         r = fn(row.question)
-        claims = verify_answer(r["answer"], r.get("evidence", [])) if observed_behavior(r["answer"], r.get("status")) == "answer" else []
+        # Grounding is measured on generated text only; an agent-written note is excluded, as in verification.
+        claims = verify_answer(r.get("verifiable_answer", r.get("body", r["answer"])), r.get("evidence", [])) if observed_behavior(r["answer"], r.get("status")) == "answer" else []
         if not r.get("evidence"):
             claims = [c | {"verdict": "not established"} for c in claims]
         out.append({"system": name, "question_id": row.question_id, "category": row.category,
@@ -95,3 +98,61 @@ def error_analysis(all_records: dict[str, list[dict]]) -> pd.DataFrame:
                          "error_type": etype, "severity_rank": sev, "gold": r["gold_answer"],
                          "answer": r["answer"][:300], "evidence_docs": r["evidence_docs"]})
     return pd.DataFrame(rows).sort_values(["severity_rank", "system", "question_id"]) if rows else pd.DataFrame()
+
+
+# ---- Human review of the correctness rubric -------------------------------------------------------------
+REVIEW_SYSTEMS = ("Direct LLM", "RAG (hybrid)", "Agentic + verification")
+REVIEW_COLUMNS = ["question_id", "category", "system", "expected_behavior", "gold_answer", "answer",
+                  "auto_correct", "human_correct", "reviewer", "review_note", "answer_changed",
+                  "ai_suggested", "ai_reason"]
+# ai_suggested / ai_reason hold an AI assistant's DRAFT verdicts. They are never counted as human review:
+# a group member must check each one and copy it into human_correct (or overrule it).
+_TRUE, _FALSE = {"1", "y", "yes", "true", "correct"}, {"0", "n", "no", "false", "incorrect", "wrong"}
+
+
+def _parse_verdict(v) -> float:
+    v = str(v).strip().lower()
+    return 1.0 if v in _TRUE else 0.0 if v in _FALSE else np.nan
+
+
+def update_review_sheet(all_records: dict[str, list[dict]], path: Path = config.HUMAN_REVIEW_PATH) -> pd.DataFrame:
+    """Write the review sheet for the three main systems. Existing human verdicts are kept; when an answer has
+    changed since it was reviewed, the old verdict is kept but `answer_changed` is set so it can be re-checked."""
+    rows = [{k: r[k] for k in ("question_id", "category", "system", "expected_behavior", "gold_answer", "answer")}
+            | {"auto_correct": int(r["correct"])} for s in REVIEW_SYSTEMS for r in all_records[s]]
+    sheet = pd.DataFrame(rows)
+    kept = ["human_correct", "reviewer", "review_note", "ai_suggested", "ai_reason"]
+    sheet[kept] = ""
+    sheet["answer_changed"] = ""
+    if path.exists():
+        old = pd.read_csv(path, dtype=str, keep_default_na=False).set_index(["question_id", "system"])
+        for i, r in sheet.iterrows():
+            key = (r.question_id, r.system)
+            if key not in old.index:
+                continue
+            filled = [c for c in kept if c in old.columns and str(old.loc[key, c]).strip()]
+            for c in filled:
+                sheet.at[i, c] = old.loc[key, c]
+            if filled and old.loc[key, "answer"] != r.answer:
+                sheet.at[i, "answer_changed"] = "yes"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet[REVIEW_COLUMNS].to_csv(path, index=False)
+    return sheet[REVIEW_COLUMNS]
+
+
+def human_review_summary(sheet: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Per system: rows reviewed, human-judged correctness, automatic correctness on the same rows, and the
+    agreement rate (Cohen-style raw agreement). Also returns the rows where human and automatic verdicts differ."""
+    df = sheet.copy()
+    df["human"] = df.human_correct.map(_parse_verdict)
+    df["auto"] = df.auto_correct.astype(float)
+    rev = df.dropna(subset=["human"])
+    summary = pd.DataFrame([{"system": s, "reviewed": len(g), "of": int((df.system == s).sum()),
+                             "human_correctness": g.human.mean() if len(g) else np.nan,
+                             "auto_correctness_same_rows": g.auto.mean() if len(g) else np.nan,
+                             "agreement": (g.human == g.auto).mean() if len(g) else np.nan,
+                             "answers_changed_since_review": int((g.answer_changed == "yes").sum())}
+                            for s, g in [(s, rev[rev.system == s]) for s in REVIEW_SYSTEMS]])
+    disagreements = rev[rev.human != rev.auto][["system", "question_id", "auto_correct", "human_correct",
+                                                "review_note", "answer"]]
+    return summary.set_index("system"), disagreements

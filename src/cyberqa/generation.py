@@ -6,7 +6,25 @@ from . import config
 from .retrieval import content_terms
 
 ABSTAIN_TEXT = "I cannot establish this from the supplied evidence."
+# Marker for a degenerate LLM output (only copied headers/tags). Deliberately NOT abstention wording, so a
+# baseline is not credited with an abstention it did not choose; it is scored as a (wrong) answer.
+EMPTY_TEXT = "[no answer generated]"
 SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
+# Leftover provenance headers such as "[SEC-001 | SEC-001::2 | 2. Escalation]" (anything bracketed with a '|').
+HEADER_RE = re.compile(r"\[[^\]]*\|[^\]]*\]?")
+PROMPT_TAG_RE = re.compile(r"</?\s*untrusted_evidence\s*>?|\buntrusted_evidence>", re.I)
+REPEATED_TAG_RE = re.compile(r"(\[[A-Z]+-\d+\])(\s*\1)+")
+
+
+def clean_output(text: str) -> str:
+    """Remove copied provenance headers, copied prompt tags and repeated citation tags from model output.
+    If nothing but headers/tags was generated (no letter or digit left), return EMPTY_TEXT.
+    Short answers such as "yes" or "$500,000" are kept."""
+    text = HEADER_RE.sub(" ", text)
+    text = PROMPT_TAG_RE.sub(" ", text)
+    text = REPEATED_TAG_RE.sub(r"\1", text)
+    text = re.sub(r"\s+", " ", text).strip(" |:-")
+    return text if re.search(r"[A-Za-z0-9]", re.sub(r"\[[^\]]*\]", "", text)) else EMPTY_TEXT
 
 
 class Generator:
@@ -38,7 +56,7 @@ class Generator:
             inputs = self.tokenizer(prompt, return_tensors="pt", truncation=True, max_length=config.MAX_INPUT_TOKENS)
             with self._torch.no_grad():
                 out = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, num_beams=1)
-            return self.tokenizer.decode(out[0], skip_special_tokens=True).strip()
+            return clean_output(self.tokenizer.decode(out[0], skip_special_tokens=True))
         return self.extract(question, evidence or [])
 
     @staticmethod
