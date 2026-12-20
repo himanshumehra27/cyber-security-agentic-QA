@@ -7,8 +7,6 @@ NLP Applications, Assignment 1, Problem Statement 1 (Evidence-Grounded Agentic Q
 ```
 cyber-security-agentic-QA/
 ├── Cybersecurity_Agentic_QA_Assignment.ipynb   # the notebook you submit: imports src/cyberqa, Run All in the Remote Lab
-├── archive/first_run_executed_local.ipynb       # first executed run (local, before the fixes), development evidence
-│                                                #   (the pre-refactor original is in ../archive/)
 ├── NLP_Applications_Assignment_1_PS1_Agentic_QA_SPK .docx   # problem statement
 ├── README.md
 ├── requirements.txt / pyproject.toml
@@ -18,7 +16,7 @@ cyber-security-agentic-QA/
 │   ├── benchmark/         # Task 1: frozen 20-question benchmark + gold answers (benchmark.csv)
 │   ├── structured/        # Task 3: policy lookup table for the structured-lookup tool
 │   ├── stress_tests/      # Task 4: 8 stress tests with expected behaviour + automatic checks
-│   └── review/            # Task 5: human_review.csv, the group's human verdicts on the 60 answers (never overwritten)
+│   └── review/            # Task 5: human_review.csv (the group's verdicts on the 60 answers) + by_member/ files
 ├── src/cyberqa/           # reusable modules (one per concern)
 │   ├── config.py          # paths, seed, top-k, cycle/correction bounds, thresholds, model names
 │   ├── corpus.py          # T1 load, clean, chunk, inventory, chunk statistics
@@ -34,11 +32,10 @@ cyber-security-agentic-QA/
 │   ├── evaluation.py      # T5 metrics, comparison, category breakdown, ablations, error analysis
 │   └── tracing.py         # readable trace printing + JSON export
 ├── scripts/run_pipeline.py   # end-to-end run of Tasks 1-5 (same modules as the notebook)
+├── scripts/review_by_member.py  # split the human-review sheet per member, then merge the verdicts back
 ├── tests/test_pipeline.py    # smoke tests
 ├── outputs/{results,traces}/ # generated tables / JSON traces (written by the run)
-├── evidence/screenshots/     # Remote Lab screenshots (put them here and embed them in the notebook)
-├── docs/VERIFICATION_REPORT.md  # requirement-by-requirement review of the notebook
-└── submission/               # stage the final ZIP + PDF here
+└── screenshots/              # Remote Lab screenshots (embedded in the notebook's Evidence section)
 ```
 
 ## Run (in the Remote Lab)
